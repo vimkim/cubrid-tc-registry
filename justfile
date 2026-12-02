@@ -15,6 +15,10 @@ lint:
 # Run tests and lint.
 verify: test lint
 
+# Regenerate README and ARCHITECTURE SVGs from Archify JSON sources.
+readme-diagrams:
+    ./scripts/build-readme-diagrams.sh
+
 # Run the CLI from this checkout.
 tcr +args:
     uv run --locked cubrid-tcr "$@"

@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "cubrid-tc-registry Architecture",
+    "locale": "en",
+    "output": "how-it-works.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/vimkim/cubrid-tc-registry.git",
+      "revision": "af6ee1e1dff3492a431fc9cc75e4083662d7866f",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "cli_layer",
+      "type": "frontend",
+      "label": "CLI & Presentation",
+      "sublabel": "cli.py · view.py · render.py",
+      "tag": "JSON / Rich / plain",
+      "sources": [
+        { "path": "src/tcr/cli.py", "line": 1010, "end_line": 1245, "label": "CLI parser & dispatch" },
+        { "path": "src/tcr/view.py", "line": 70, "end_line": 184, "label": "view builder & renderer" },
+        { "path": "src/tcr/render.py", "line": 62, "end_line": 225, "label": "blockers & unblock render" }
+      ]
+    },
+    {
+      "id": "chronicle_adapter",
+      "type": "external",
+      "label": "cubrid-tcc Adapter",
+      "sublabel": "chronicle.py",
+      "tag": "subprocess JSON",
+      "sources": [
+        { "path": "src/tcr/chronicle.py", "line": 20, "end_line": 84, "label": "pinned schemas & pool" },
+        { "path": "src/tcr/chronicle.py", "line": 112, "end_line": 126, "label": "failures query" }
+      ]
+    },
+    {
+      "id": "attempt_reader",
+      "type": "cloud",
+      "label": "cubrid-ci Attempt Reader",
+      "sublabel": "attempt.py",
+      "tag": "summary v2/v3",
+      "sources": [
+        { "path": "src/tcr/attempt.py", "line": 9, "end_line": 16, "label": "suite & version maps" },
+        { "path": "src/tcr/attempt.py", "line": 30, "end_line": 69, "label": "load suite attempt" }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "SQLite Registry Store",
+      "sublabel": "store.py · registry.sqlite3",
+      "tag": "WAL + event log",
+      "sources": [
+        { "path": "src/tcr/store.py", "line": 153, "end_line": 240, "label": "10-table SQLite schema" },
+        { "path": "src/tcr/store.py", "line": 280, "end_line": 389, "label": "WAL, migrations & write" },
+        { "path": "src/tcr/store.py", "line": 1011, "end_line": 1048, "label": "validate & backup" }
+      ]
+    },
+    {
+      "id": "verdict_engine",
+      "type": "security",
+      "label": "Stack & Verdict Engine",
+      "sublabel": "stack.py · verdict.py",
+      "tag": "7 verdicts",
+      "sources": [
+        { "path": "src/tcr/stack.py", "line": 16, "end_line": 47, "label": "parse_stacks & matches" },
+        { "path": "src/tcr/verdict.py", "line": 49, "end_line": 115, "label": "scope_matches & decide" },
+        { "path": "src/tcr/verdict.py", "line": 162, "end_line": 258, "label": "read_fix & read_blocker_fix" }
+      ]
+    },
+    {
+      "id": "readiness_engine",
+      "type": "backend",
+      "label": "Blocker Readiness Engine",
+      "sublabel": "readiness.py",
+      "tag": "7 readiness states",
+      "sources": [
+        { "path": "src/tcr/readiness.py", "line": 9, "end_line": 37, "label": "resolve_owner & actions" },
+        { "path": "src/tcr/readiness.py", "line": 40, "end_line": 242, "label": "evaluate_blocker" }
+      ]
+    },
+    {
+      "id": "live_readers",
+      "type": "messagebus",
+      "label": "Live External Readers",
+      "sublabel": "live.py · JIRA, GH, xref, git",
+      "tag": "40-PR GraphQL",
+      "sources": [
+        { "path": "src/tcr/live.py", "line": 89, "end_line": 126, "label": "JIRA REST httpx reader" },
+        { "path": "src/tcr/live.py", "line": 129, "end_line": 192, "label": "batched GH GraphQL" },
+        { "path": "src/tcr/live.py", "line": 240, "end_line": 370, "label": "xref & git/GH compare" }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "cli-to-chronicle",
+      "from": "cli_layer",
+      "to": "chronicle_adapter",
+      "label": "history & failures"
+    },
+    {
+      "id": "cli-to-attempt",
+      "from": "cli_layer",
+      "to": "attempt_reader",
+      "label": "load --ci-attempt"
+    },
+    {
+      "id": "cli-to-store",
+      "from": "cli_layer",
+      "to": "store",
+      "label": "read / write records",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli-to-verdict",
+      "from": "cli_layer",
+      "to": "verdict_engine",
+      "label": "check failures",
+      "variant": "security"
+    },
+    {
+      "id": "cli-to-readiness",
+      "from": "cli_layer",
+      "to": "readiness_engine",
+      "label": "evaluate blockers"
+    },
+    {
+      "id": "cli-to-live",
+      "from": "cli_layer",
+      "to": "live_readers",
+      "label": "batch PR, JIRA, xref"
+    },
+    {
+      "id": "verdict-to-live",
+      "from": "verdict_engine",
+      "to": "live_readers",
+      "label": "fix & issue lookup",
+      "variant": "dashed"
+    }
+  ]
+}

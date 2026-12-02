@@ -1,0 +1,276 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Human Rule Gate, Verdict Decision, and Precedence",
+    "locale": "en",
+    "output": "verdict-and-readiness.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/vimkim/cubrid-tc-registry.git",
+      "revision": "af6ee1e1dff3492a431fc9cc75e4083662d7866f",
+      "provider": "github",
+      "link_mode": "web"
+    },
+    "legend": {
+      "entries": {
+        "frontend": { "label": "Proposal / dry-run" },
+        "security": { "label": "Approval or guard" },
+        "backend": { "label": "Evaluation / aggregation" },
+        "messagebus": { "label": "Blocker PR check" },
+        "cloud": { "label": "JIRA & git/GH check" },
+        "database": { "label": "Verdict outcome" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "approval", "label": "Human Approval Gate" },
+    { "id": "guards", "label": "Scope & Guard Checks" },
+    { "id": "evidence", "label": "Blocker & Fix Verification" },
+    { "id": "outcomes", "label": "Verdicts & Precedence", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "rule_gate", "label": "1. Rule Gate & Scope", "fromCol": 0, "toCol": 1, "variant": "security" },
+    { "id": "rule_guards", "label": "2. Guards", "fromCol": 2, "toCol": 2 },
+    { "id": "fix_verify", "label": "3. Blocker & Fix Checks", "fromCol": 3, "toCol": 4, "variant": "emphasis" },
+    { "id": "aggregate", "label": "4. Precedence", "fromCol": 5, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": [
+    "rule_propose",
+    "human_gate",
+    "scope_check",
+    "expiry_guard",
+    "blocker_check",
+    "jira_git_check",
+    "precedence"
+  ],
+  "nodes": [
+    {
+      "id": "rule_propose",
+      "lane": "approval",
+      "col": 0,
+      "type": "frontend",
+      "label": "Propose Rule",
+      "sublabel": "rule add (dry-run)",
+      "tag": "no DB write",
+      "sources": [
+        { "path": "src/tcr/cli.py", "line": 845, "end_line": 852, "label": "dry-run proposal" }
+      ]
+    },
+    {
+      "id": "human_gate",
+      "lane": "approval",
+      "col": 1,
+      "type": "security",
+      "label": "Human Approval",
+      "sublabel": "--yes --approved-by",
+      "tag": "writes rule row",
+      "sources": [
+        { "path": "src/tcr/cli.py", "line": 853, "end_line": 858, "label": "approval guard" },
+        { "path": "src/tcr/store.py", "line": 905, "end_line": 948, "label": "add_rule & tracks" }
+      ]
+    },
+    {
+      "id": "scope_check",
+      "lane": "guards",
+      "col": 1,
+      "type": "backend",
+      "label": "Scope Match",
+      "sublabel": "job / frames / text",
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 49, "end_line": 60, "label": "scope_matches" }
+      ]
+    },
+    {
+      "id": "expiry_guard",
+      "lane": "guards",
+      "col": 2,
+      "type": "security",
+      "label": "Expiry & Stack Guard",
+      "sublabel": "expires < today / no_stack",
+      "width": 172,
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 80, "end_line": 84, "label": "expired & no_stack" }
+      ]
+    },
+    {
+      "id": "blocker_check",
+      "lane": "evidence",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Blocker PR Check",
+      "sublabel": "required PRs merged?",
+      "tag": "read_blocker_fix",
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 85, "end_line": 97, "label": "blocker_fix branch" },
+        { "path": "src/tcr/verdict.py", "line": 184, "end_line": 258, "label": "read_blocker_fix" }
+      ]
+    },
+    {
+      "id": "jira_git_check",
+      "lane": "evidence",
+      "col": 4,
+      "type": "cloud",
+      "label": "JIRA & Fix Check",
+      "sublabel": "Fixed/Done + ancestor",
+      "tag": "git or GH compare",
+      "width": 164,
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 98, "end_line": 115, "label": "issue & fix decide" },
+        { "path": "src/tcr/verdict.py", "line": 139, "end_line": 181, "label": "read_fix & remote" }
+      ]
+    },
+    {
+      "id": "no_match_out",
+      "lane": "outcomes",
+      "col": 1,
+      "type": "database",
+      "label": "no_match",
+      "sublabel": "scope == miss (no hits)",
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 78, "end_line": 79, "label": "miss returns None" },
+        { "path": "src/tcr/cli.py", "line": 310, "end_line": 311, "label": "empty hits -> no_match" }
+      ]
+    },
+    {
+      "id": "guard_out",
+      "lane": "outcomes",
+      "col": 2,
+      "type": "database",
+      "label": "expired / unknown",
+      "sublabel": "past date or no_stack",
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 80, "end_line": 84, "label": "early exit hits" }
+      ]
+    },
+    {
+      "id": "blocker_out",
+      "lane": "outcomes",
+      "col": 3,
+      "type": "database",
+      "label": "known / fix_* / unknown",
+      "sublabel": "blocker PR & commit check",
+      "width": 176,
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 85, "end_line": 103, "label": "blocker hit verdicts" }
+      ]
+    },
+    {
+      "id": "jira_out",
+      "lane": "outcomes",
+      "col": 4,
+      "type": "database",
+      "label": "known / fix_* / unknown",
+      "sublabel": "known_job for --job rule",
+      "width": 176,
+      "sources": [
+        { "path": "src/tcr/verdict.py", "line": 70, "end_line": 76, "label": "known -> known_job" },
+        { "path": "src/tcr/verdict.py", "line": 104, "end_line": 115, "label": "issue & fix verdicts" }
+      ]
+    },
+    {
+      "id": "precedence",
+      "lane": "outcomes",
+      "col": 5,
+      "type": "backend",
+      "label": "Overall Verdict",
+      "sublabel": "fix_present > expired > unknown",
+      "tag": "fix_missing > known > known_job",
+      "width": 196,
+      "sources": [
+        { "path": "src/tcr/cli.py", "line": 308, "end_line": 313, "label": "_overall precedence" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "propose-to-gate",
+      "from": "rule_propose",
+      "to": "human_gate",
+      "label": "approve",
+      "variant": "security"
+    },
+    {
+      "id": "gate-to-scope",
+      "from": "human_gate",
+      "to": "scope_check",
+      "label": "active rule",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scope-miss",
+      "from": "scope_check",
+      "to": "no_match_out",
+      "label": "miss",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "scope-to-expiry",
+      "from": "scope_check",
+      "to": "expiry_guard",
+      "label": "match / no_stack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "guard-early-exit",
+      "from": "expiry_guard",
+      "to": "guard_out",
+      "label": "expired / no_stack",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "guard-to-blocker",
+      "from": "expiry_guard",
+      "to": "blocker_check",
+      "label": "valid + stack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "blocker-verdict",
+      "from": "blocker_check",
+      "to": "blocker_out",
+      "label": "merged req PRs",
+      "variant": "default",
+      "role": "branch"
+    },
+    {
+      "id": "blocker-to-jira",
+      "from": "blocker_check",
+      "to": "jira_git_check",
+      "label": "no blocker_fix",
+      "variant": "emphasis"
+    },
+    {
+      "id": "jira-verdict",
+      "from": "jira_git_check",
+      "to": "jira_out",
+      "label": "issue / fix state",
+      "variant": "default",
+      "role": "branch"
+    },
+    {
+      "id": "jira-to-precedence",
+      "from": "jira_git_check",
+      "to": "precedence",
+      "label": "merge hits",
+      "variant": "emphasis"
+    },
+    {
+      "id": "jira-out-to-precedence",
+      "from": "jira_out",
+      "to": "precedence",
+      "variant": "dashed"
+    },
+    {
+      "id": "guard-out-to-precedence",
+      "from": "guard_out",
+      "to": "precedence",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "bottom",
+      "route": "bottom-channel"
+    }
+  ]
+}
