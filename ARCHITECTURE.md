@@ -152,5 +152,5 @@ The `src/tcr` package separates pure decision and parsing logic from SQLite pers
   - `check_commit_in_target()` checks local clones first (`git merge-base --is-ancestor`, never running `git fetch`), falling back to cached `gh_compare_behind_by()` (`gh api repos/<repo>/compare/<fix>...<target>`).
 - **Read-only sentinel and key normalization**:
   - `resolve(..., create=False)` and `cmd_unblock` return `Testcase(-1, ...)` when a testcase is absent from `registry.sqlite3`, ensuring `show`, `check`, `unblock`, and `log` never create rows.
-  - `Store.attach()` stores `attempt = occurrence["attempt"] or 0` because Chronicle `attempt` can be `None` while SQLite's `PRIMARY KEY` column is `NOT NULL`.
+  - `Store.attach()` stores `attempt = occurrence["attempt"] or 0` because Chronicle `attempt` can be `None` while SQLite's `PRIMARY KEY` column is `NOT NULL`. `Store.occurrence_tags()` keys its returned lookup map by `(repository, run_id, shard, ordinal)` without `attempt`, matching Chronicle's unresolved `attempt = None` model while the SQLite table primary key retains `attempt`.
   - `_shard_key()` in `cli.py` strips leading zeros (`"01" -> "1"`, `"00" -> "0"`) so `cubrid-ci` zero-padded shard labels match Chronicle integer shard keys.

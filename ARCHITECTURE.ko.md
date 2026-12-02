@@ -152,5 +152,5 @@
   - `check_commit_in_target()`은 `git fetch`를 실행하지 않고 로컬 체크아웃(`git merge-base --is-ancestor`)을 먼저 확인한 뒤 커밋이 없으면 캐시된 `gh_compare_behind_by()`(`gh api repos/<repo>/compare/<fix>...<target>`)로 폴백한다.
 - **읽기 전용 센티널과 키 정규화**:
   - `resolve(..., create=False)`와 `cmd_unblock`은 DB에 없는 테스트케이스에 대해 `Testcase(-1, ...)`를 반환하므로 `show`, `check`, `unblock`, `log`가 레코드를 쓰지 않는다.
-  - `Store.attach()`는 Chronicle의 `attempt`가 `None`일 수 있지만 SQLite `PRIMARY KEY`가 `NOT NULL`이므로 `occurrence["attempt"] or 0`으로 정규화한다.
+  - `Store.attach()`는 Chronicle의 `attempt`가 `None`일 수 있지만 SQLite `PRIMARY KEY`가 `NOT NULL`이므로 `occurrence["attempt"] or 0`으로 정규화한다. SQLite 테이블 기본 키에는 `attempt`를 유지하지만 `Store.occurrence_tags()` 반환 맵의 키는 Chronicle의 미해석 `attempt = None` 모델에 맞춰 `attempt` 없이 `(repository, run_id, shard, ordinal)`을 사용한다.
   - `cli.py`의 `_shard_key()`는 선행 0을 제거(`"01" -> "1"`, `"00" -> "0"`)해 `cubrid-ci`의 0 패딩 샤드 문자열과 Chronicle 정수 샤드 키를 일치시킨다.
