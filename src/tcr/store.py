@@ -26,6 +26,8 @@ CCI_SUITES = ("sql_by_cci", "test_sql_by_cci")
 WRITE_SUITES = tuple(sorted(SUITE_ALIASES))
 CHECK_SUITES = tuple(sorted((*SUITE_ALIASES, *CCI_SUITES)))
 RELATIONS = ("origin", "tracks", "suspected", "fixed_by")
+# Why a failing testcase needs no new JIRA issue. A reason holds only until the next failure.
+NOTE_REASONS = ("resolved", "collateral", "other-branch", "unstable", "no-issue")
 ISSUE_KEY = re.compile(r"^CBRD-\d+$")
 KNOWN_REPOS = (
     "CUBRID/cubrid",
@@ -50,7 +52,7 @@ COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _PR_URL = re.compile(
     r"^https?://github\.com/(CUBRID/[^/]+)/pull/(\d+)(?:[/?#].*)?$", re.IGNORECASE
 )
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def is_cci_suite(suite: str | None) -> bool:
@@ -184,7 +186,8 @@ CREATE TABLE IF NOT EXISTS note (
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL,
     retired_at TEXT,
-    retired_reason TEXT
+    retired_reason TEXT,
+    reason TEXT CHECK (reason IS NULL OR reason IN ({", ".join(repr(r) for r in NOTE_REASONS)}))
 );
 CREATE TABLE IF NOT EXISTS blocker (
     id TEXT PRIMARY KEY,
@@ -289,6 +292,7 @@ class Store:
         self.db.executescript(SCHEMA)
         self._migrate_signature()
         self._migrate_v2()
+        self._migrate_v3()
 
     def _migrate_signature(self):
         """Rebuild `signature` once when it still has the frames-only CHECK."""
@@ -321,7 +325,7 @@ class Store:
     def _migrate_v2(self):
         """Upgrade v1 DBs to schema version 2 (blocker tables, rule.blocker_id, issue_link PK)."""
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version >= SCHEMA_VERSION:
+        if version >= 2:
             return
         rule_sql = self.db.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='rule'").fetchone()[0]
@@ -335,7 +339,7 @@ class Store:
             self.db.execute("BEGIN IMMEDIATE")
             try:
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
-                if version < SCHEMA_VERSION:
+                if version < 2:
                     if needs_link_rebuild:
                         self.db.execute(
                             ISSUE_LINK_TABLE.replace("issue_link", "issue_link_new", 1))
@@ -362,13 +366,31 @@ class Store:
                         self.db.execute("ALTER TABLE rule_new RENAME TO rule")
                     if bad := self.db.execute("PRAGMA foreign_key_check").fetchall():
                         raise RegistryError(f"v2 migration broke foreign keys: {bad}")
-                    self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                    self.db.execute("PRAGMA user_version = 2")
             except BaseException:
                 self.db.execute("ROLLBACK")
                 raise
             self.db.execute("COMMIT")
         finally:
             self.db.execute("PRAGMA foreign_keys=ON")
+
+    def _migrate_v3(self):
+        """Upgrade v2 DBs to schema version 3 (note.reason)."""
+        if self.db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+            return
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            cols = {r["name"] for r in self.db.execute("PRAGMA table_info(note)")}
+            if "reason" not in cols:  # fresh DBs get the column from SCHEMA
+                allowed = ", ".join(repr(r) for r in NOTE_REASONS)
+                self.db.execute(
+                    f"ALTER TABLE note ADD COLUMN reason TEXT"
+                    f" CHECK (reason IS NULL OR reason IN ({allowed}))")
+            self.db.execute("PRAGMA user_version = 3")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        self.db.execute("COMMIT")
 
     @contextmanager
     def write(self):
@@ -524,23 +546,29 @@ class Store:
             " WHERE testcase_id=? ORDER BY relation, issue, COALESCE(signature_id, '')",
             (tc.id,))]
 
-    def add_note(self, tc: Testcase, body, refs) -> str:
+    def add_note(self, tc: Testcase, body, refs, reason=None) -> str:
+        if reason is not None and reason not in NOTE_REASONS:
+            raise RegistryError(f"note reason must be one of {', '.join(NOTE_REASONS)}: {reason!r}")
         with self.write():
             exists = self._row(
-                "SELECT id FROM note WHERE testcase_id=? AND body=? AND retired_at IS NULL",
-                tc.id, body)
+                "SELECT id FROM note WHERE testcase_id=? AND body=? AND reason IS ?"
+                " AND retired_at IS NULL",
+                tc.id, body, reason)
             if exists:
                 return "unchanged"
             cur = self.db.execute(
-                "INSERT INTO note(testcase_id, body, refs, actor, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (tc.id, body, json.dumps(refs), self.actor, now()))
-            self._event("note", "note", str(cur.lastrowid), None, {"body": body, "refs": refs})
+                "INSERT INTO note(testcase_id, body, refs, actor, created_at, reason)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (tc.id, body, json.dumps(refs), self.actor, now(), reason))
+            payload = {"body": body, "refs": refs}
+            if reason is not None:
+                payload["reason"] = reason
+            self._event("note", "note", str(cur.lastrowid), None, payload)
         return "added"
 
     def notes(self, tc: Testcase):
         rows = self.db.execute(
-            "SELECT id, body, refs, actor, created_at FROM note"
+            "SELECT id, body, refs, actor, created_at, reason FROM note"
             " WHERE testcase_id=? AND retired_at IS NULL ORDER BY created_at DESC, id DESC",
             (tc.id,))
         return [dict(r, refs=json.loads(r["refs"])) for r in rows]

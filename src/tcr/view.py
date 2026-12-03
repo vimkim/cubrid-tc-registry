@@ -180,7 +180,8 @@ def render(view: dict) -> str:
                    f" approved by {r['approved_by']}")
     out.append("notes:" if view["notes"] else "notes: none")
     for n in view["notes"]:
-        out.append(f"  {n['created_at']} {n['actor']}: {n['body']}")
+        tag = f" [{n['reason']}]" if n.get("reason") else ""
+        out.append(f"  {n['created_at']} {n['actor']}{tag}: {n['body']}")
     return "\n".join(out)
 
 

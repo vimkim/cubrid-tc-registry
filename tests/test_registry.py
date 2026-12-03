@@ -297,6 +297,18 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(RegistryError):
             self.store.link(self.tc, "CBRD-1", "duplicate")
 
+    def test_note_reason_is_stored_and_checked(self):
+        self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"), "added")
+        self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"), "unchanged")
+        self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"]), "added")
+        self.assertEqual([n["reason"] for n in self.store.notes(self.tc)], [None, "resolved"])
+        with self.assertRaises(RegistryError):
+            self.store.add_note(self.tc, "x", [], "wontfix")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.db.execute(
+                "INSERT INTO note(testcase_id, body, actor, created_at, reason)"
+                " VALUES (?, 'y', 'a', 'now', 'bogus')", (self.tc.id,))
+
     def test_attach_rejects_signature_of_another_testcase(self):
         with self.store.write():
             other = self.store.testcase("shell", "shell/x/cases/x.sh", create=True)
@@ -371,6 +383,31 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual(again.db.execute("SELECT count(*) FROM event").fetchone()[0], events)
         self.assertEqual(again.signature("nok")["frames"], [])
         again.db.close()
+
+
+    def test_v2_database_gains_note_reason(self):
+        path = Path(tempfile.mkdtemp()) / "v2.sqlite3"
+        self.addCleanup(shutil.rmtree, path.parent)
+        Store(path, "tester").db.close()
+        db = sqlite3.connect(path)  # rebuild note without the reason column, as v2 had it
+        db.executescript("""
+            ALTER TABLE note RENAME TO note_old;
+            CREATE TABLE note (id INTEGER PRIMARY KEY, testcase_id INTEGER NOT NULL,
+                body TEXT NOT NULL, refs TEXT NOT NULL DEFAULT '[]', actor TEXT NOT NULL,
+                created_at TEXT NOT NULL, retired_at TEXT, retired_reason TEXT);
+            DROP TABLE note_old;
+            INSERT INTO testcase VALUES (1, 'r', 'shell', 'p', '');
+            INSERT INTO note(testcase_id, body, actor, created_at) VALUES (1, 'old', 'a', 'then');
+            PRAGMA user_version = 2;
+        """)
+        db.close()
+        store = Store(path, "tester")
+        self.assertEqual(store.db.execute("PRAGMA user_version").fetchone()[0], 3)
+        tc = store.testcase("shell", "p", "r")
+        self.assertEqual([n["reason"] for n in store.notes(tc)], [None])
+        self.assertEqual(store.add_note(tc, "new", [], "collateral"), "added")
+        self.assertEqual({n["body"]: n["reason"] for n in store.notes(tc)}, {"old": None, "new": "collateral"})
+        store.db.close()
 
 
 class WindowTest(unittest.TestCase):

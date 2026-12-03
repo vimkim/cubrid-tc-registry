@@ -14,6 +14,7 @@ from . import __version__, attempt, chronicle, live, readiness, render, stack, v
 from .store import (
     CHECK_SUITES,
     CONFIDENCES,
+    NOTE_REASONS,
     RELATIONS,
     SUITE_REPOSITORY,
     WRITE_SUITES,
@@ -375,7 +376,7 @@ def cmd_link(args, store):
 
 def cmd_note(args, store):
     tc = resolve(store, args.case, args.suite, create=True)
-    r = store.add_note(tc, args.body, args.ref or [])
+    r = store.add_note(tc, args.body, args.ref or [], args.reason)
     emit(args, {"result": r}, f"note: {r}")
 
 
@@ -1099,6 +1100,11 @@ def parser() -> argparse.ArgumentParser:
     case_args(s)
     s.add_argument("--body", required=True)
     s.add_argument("--ref", action="append", help="a PR, run, issue, or document reference")
+    s.add_argument("--reason", choices=NOTE_REASONS,
+                   help="why the failure needs no new JIRA issue (holds until the next failure):"
+                        " resolved (fix merged), collateral (another failure caused it),"
+                        " other-branch (not develop), unstable (moved to an unstable folder),"
+                        " no-issue (infra or runner)")
     s.set_defaults(func=cmd_note)
 
     # First-class blocker management

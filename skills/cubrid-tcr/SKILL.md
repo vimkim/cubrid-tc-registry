@@ -74,6 +74,8 @@ cubrid-tcr link cbrd_27179 --suite shell --issue CBRD-28395 --relation suspected
 cubrid-tcr note cbrd_27179 --suite shell --body "Observed on develop before PR #8537" --ref "run:38868725373"
 ```
 
+When the analysis shows that the failure needs no new JIRA issue, add `--reason` to the note: `resolved` (a fix merged), `collateral` (another failure caused it), `other-branch` (not a `develop` problem), `unstable` (the testcase moved to an unstable folder), or `no-issue` (infra or runner). `cubrid-tc-health report` shows the reason instead of "분석 필요" until the testcase fails again after the note.
+
 For `test_sql_by_cci` failures, register signatures under `--suite sql` because `check` applies `sql` signature rules to `test_sql_by_cci`.
 
 ## Known-issue rules (human approval gate)

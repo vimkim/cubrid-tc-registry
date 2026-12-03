@@ -172,7 +172,7 @@ class V1ToV2MigrationTest(unittest.TestCase):
 
         store = Store(db_path, "tester")
         self.addCleanup(store.db.close)
-        self.assertEqual(store.db.execute("PRAGMA user_version").fetchone()[0], 2)
+        self.assertEqual(store.db.execute("PRAGMA user_version").fetchone()[0], 3)
         self.assertEqual(store.db.execute("PRAGMA foreign_key_check").fetchall(), [])
         tc = store.testcase(
             "shell", "shell/_06_issues/_26_2h/cbrd_27780/cases/cbrd_27780.sh"

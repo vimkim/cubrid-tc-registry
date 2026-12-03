@@ -179,7 +179,7 @@ cubrid-tcr rule retire rule-27179 --reason "CBRD-28395 fixed and verified"
 | `cubrid-tcr signature add CASE --id ID --label TEXT` | 안쪽 프레임 우선 스택 시그니처 또는 텍스트 전용 시그니처 등록(`--frames`, `--text`) |
 | `cubrid-tcr signature attach CASE --run ID --shard N --stack-file F` | Chronicle 실패 건에 시그니처 연결(`--signature`, `--attempt`) |
 | `cubrid-tcr link CASE --issue KEY --relation R [--signature ID]` | 테스트케이스와 `CBRD-*` 이슈 연결(`origin`, `tracks`, `suspected`, `fixed_by`) |
-| `cubrid-tcr note CASE --body TEXT [--ref REF]...` | 테스트케이스에 분석 메모 추가 |
+| `cubrid-tcr note CASE --body TEXT [--ref REF]... [--reason REASON]` | 테스트케이스에 분석 메모 추가. `--reason`(`resolved`, `collateral`, `other-branch`, `unstable`, `no-issue`)은 새 JIRA 이슈가 필요 없는 사유를 기록하며, 그 TC가 다시 실패하기 전까지만 유효하다 |
 | `cubrid-tcr blocker add\|update\|show\|retire\|link\|pr ...` | 블로커, 원인 메타데이터, 필수/선택 수정 PR, 연결된 시그니처·규칙 관리 |
 | `cubrid-tcr blockers [--key K]... [--branch B] [--ready-only] [--all]` | 블로커의 실시간 JIRA/PR 준비 상태, 담당자, 드리프트 플래그, `--affected-days` 오픈 PR 조회 |
 | `cubrid-tcr unblock --pr N [--branch B] [--offline]` | PR의 최신 실패 스위트가 대상 브랜치 기준으로 언블록되었는지 확인 |

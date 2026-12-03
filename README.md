@@ -179,7 +179,7 @@ cubrid-tcr rule retire rule-27179 --reason "CBRD-28395 fixed and verified"
 | `cubrid-tcr signature add CASE --id ID --label TEXT` | Register an innermost-first frame signature or text-only signature (`--frames`, `--text`) |
 | `cubrid-tcr signature attach CASE --run ID --shard N --stack-file F` | Tag a Chronicle failure occurrence with a signature (`--signature`, `--attempt`) |
 | `cubrid-tcr link CASE --issue KEY --relation R [--signature ID]` | Link a testcase to a `CBRD-*` issue (`origin`, `tracks`, `suspected`, `fixed_by`) |
-| `cubrid-tcr note CASE --body TEXT [--ref REF]...` | Append an analysis note to a testcase |
+| `cubrid-tcr note CASE --body TEXT [--ref REF]... [--reason REASON]` | Append an analysis note to a testcase. `--reason` (`resolved`, `collateral`, `other-branch`, `unstable`, `no-issue`) records why the failure needs no new JIRA issue; it holds only until the testcase fails again |
 | `cubrid-tcr blocker add\|update\|show\|retire\|link\|pr ...` | Manage blockers, culprit metadata, required/optional fix PRs, and linked signatures or rules |
 | `cubrid-tcr blockers [--key K]... [--branch B] [--ready-only] [--all]` | List blockers with live JIRA/PR readiness, owner, drift flags, and `--affected-days` open PRs |
 | `cubrid-tcr unblock --pr N [--branch B] [--offline]` | Check whether a PR's latest failing suites are unblocked on the target branch |
