@@ -721,6 +721,62 @@ class BlockerCliAndCheckTest(test_registry.CliBase):
         self.assertEqual(unblock["suites"]["medium"]["status"], "NEEDS ANALYSIS")
         self.assertIn("unclassified", unblock["suites"]["medium"]["action"])
 
+    def test_blockers_affected_days_only_fetches_prs_matching_blocker_signatures(self):
+        sql_case = "sql/_36_guava/cbrd_26795/cases/cbrd_26795.sql"
+        other_case = "sql/_36_guava/unrelated/cases/unrelated.sql"
+        self.run_cli("signature", "add", sql_case, "--suite", "sql",
+                     "--id", "sig-sql", "--label", "l", "--text", "(oos time:")
+        self.run_cli("blocker", "add", "tc-4474", "--pr", "tc#4474",
+                     "--signature", "sig-sql", "--offline")
+
+        tcc_failures = {
+            "schema_version": 1,
+            "count": 2,
+            "items": [
+                {"repository": "CUBRID/cubrid", "run_id": 100, "attempt": 1, "suite": "sql",
+                 "shard": "09", "ordinal": 0, "outcome": "FAIL", "evidence": "summary_info",
+                 "completed_at": "2026-11-26T00:00:00Z", "engine_sha": "a" * 40,
+                 "testcase_sha": "b" * 40, "testcase_branch": "tc/pr-8753",
+                 "testcase": {"repository": "CUBRID/cubrid-testcases", "suite": "sql",
+                              "path": sql_case, "variant": ""},
+                 "pull_request": {"number": 8753, "base_ref": "develop", "head_ref": "topic"},
+                 "is_latest_pr_suite_run": True},
+                {"repository": "CUBRID/cubrid", "run_id": 101, "attempt": 1, "suite": "sql",
+                 "shard": "01", "ordinal": 0, "outcome": "FAIL", "evidence": "summary_info",
+                 "completed_at": "2026-11-26T00:00:00Z", "engine_sha": "c" * 40,
+                 "testcase_sha": "d" * 40, "testcase_branch": "tc/pr-9999",
+                 "testcase": {"repository": "CUBRID/cubrid-testcases", "suite": "sql",
+                              "path": other_case, "variant": ""},
+                 "pull_request": {"number": 9999, "base_ref": "develop", "head_ref": "other"},
+                 "is_latest_pr_suite_run": True},
+            ],
+        }
+        pr_batch = {
+            ("CUBRID/cubrid-testcases", 4474): pr_facts(
+                "CUBRID/cubrid-testcases", 4474, merged=True, author="ssihil"
+            ),
+            ("CUBRID/cubrid", 8753): pr_facts(
+                "CUBRID/cubrid", 8753, state="OPEN", base_ref="develop", head_ref="topic"
+            ),
+        }
+        with (mock.patch.object(live, "read_prs_batch", return_value=pr_batch) as m_prs,
+              mock.patch.object(cli.chronicle, "failures", return_value=tcc_failures)):
+            rep = self.run_cli("blockers", "--affected-days", "7")
+
+        m_prs.assert_called_once_with(
+            {("CUBRID/cubrid-testcases", 4474), ("CUBRID/cubrid", 8753)}
+        )
+        self.assertEqual(len(rep["blockers"]), 1)
+        self.assertEqual([p["pr"] for p in rep["blockers"][0]["affected_open_prs"]], [8753])
+
+    def test_blockers_affected_days_skips_chronicle_when_no_blocker_signatures(self):
+        self.run_cli("blocker", "add", "no-sig", "--offline")
+        with mock.patch.object(cli.chronicle, "failures") as m_fail:
+            rep = self.run_cli("blockers", "--affected-days", "7", "--offline")
+        m_fail.assert_not_called()
+        self.assertEqual(len(rep["blockers"]), 1)
+        self.assertEqual(rep["blockers"][0]["affected_open_prs"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

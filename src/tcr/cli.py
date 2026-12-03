@@ -543,16 +543,24 @@ def cmd_blockers(args, store):
     failures_by_tc: dict[tuple[str, str], list[dict]] = {}
     affected_pr_refs: set[tuple[str, int]] = set()
     if args.affected_days is not None:
-        rep = chronicle.failures(days=args.affected_days, latest_run=True)
-        for item in rep.get("items") or []:
-            pr = item.get("pull_request") or {}
-            pr_num = pr.get("number")
-            if pr_num is None:
-                continue
-            tc = item["testcase"]
-            key = (tc["suite"], tc["path"])
-            failures_by_tc.setdefault(key, []).append(item)
-            affected_pr_refs.add(("CUBRID/cubrid", int(pr_num)))
+        blocker_tc_keys = {
+            (sig["suite"], sig["path"])
+            for b in blockers
+            for sig in (b.get("signatures") or ())
+        }
+        if blocker_tc_keys:
+            rep = chronicle.failures(days=args.affected_days, latest_run=True)
+            for item in rep.get("items") or []:
+                tc = item["testcase"]
+                key = (tc["suite"], tc["path"])
+                if key not in blocker_tc_keys:
+                    continue
+                pr = item.get("pull_request") or {}
+                pr_num = pr.get("number")
+                if pr_num is None:
+                    continue
+                failures_by_tc.setdefault(key, []).append(item)
+                affected_pr_refs.add(("CUBRID/cubrid", int(pr_num)))
 
     pr_refs = {
         (p["repository"], p["pr_number"])
