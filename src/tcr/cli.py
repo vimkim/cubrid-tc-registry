@@ -1112,7 +1112,8 @@ def parser() -> argparse.ArgumentParser:
                    help="why the failure needs no new JIRA issue (holds until the next failure):"
                         " resolved (fix merged), collateral (another failure caused it),"
                         " other-branch (not develop), unstable (moved to an unstable folder),"
-                        " no-issue (infra or runner)")
+                        " no-issue (one-off transient environment error; link recurring"
+                        " infra/runner/CTP defects to CUBRIDQA instead)")
     s.set_defaults(func=cmd_note)
 
     # First-class blocker management
@@ -1126,13 +1127,13 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("--culprit-repo", help="culprit repository")
         sp.add_argument("--culprit-commit", help="culprit commit SHA")
         sp.add_argument("--culprit-pr", type=int, help="culprit PR number")
-        sp.add_argument("--culprit-issue", help="culprit CBRD issue key")
+        sp.add_argument("--culprit-issue", help="culprit CBRD/CUBRIDQA issue key")
         sp.add_argument("--culprit-author", help="culprit author login or name")
         sp.add_argument("--culprit-confidence",
                         choices=CONFIDENCES,
                         default=None if for_update else "confirmed")
         sp.add_argument("--culprit-note", help="bisect or root-cause note")
-        sp.add_argument("--fix-issue", help="CBRD issue tracking the fix")
+        sp.add_argument("--fix-issue", help="CBRD/CUBRIDQA issue tracking the fix")
         sp.add_argument("--owner", help="local fallback owner when no JIRA assignee / PR author")
         sp.add_argument("--engine-repo", default=os.environ.get("TCR_ENGINE_REPO"),
                         help="local engine clone for culprit SHA inspection")

@@ -69,12 +69,12 @@ cubrid-tcr signature add cbrd_27179 --suite shell --id sig-27179-nok \
 # Attach a signature to an indexed Chronicle occurrence (or omit --signature to test parsing)
 cubrid-tcr signature attach cbrd_27179 --suite shell --run 38868725373 --shard 01 --stack-file message.txt
 
-# Link an issue (origin | tracks | suspected | fixed_by) or append a note
+# Link an issue (CBRD-* or CUBRIDQA-*; relation: origin | tracks | suspected | fixed_by) or append a note
 cubrid-tcr link cbrd_27179 --suite shell --issue CBRD-28395 --relation suspected
 cubrid-tcr note cbrd_27179 --suite shell --body "Observed on develop before PR #8537" --ref "run:38868725373"
 ```
 
-When the analysis shows that the failure needs no new JIRA issue, add `--reason` to the note: `resolved` (a fix merged), `collateral` (another failure caused it), `other-branch` (not a `develop` problem), `unstable` (the testcase moved to an unstable folder), or `no-issue` (infra or runner). `cubrid-tc-health report` shows the reason instead of "분석 필요" until the testcase fails again after the note.
+When the analysis shows that the failure needs no new JIRA issue, add `--reason` to the note: `resolved` (a fix merged), `collateral` (another failure caused it), `other-branch` (not a `develop` problem), `unstable` (the testcase moved to an unstable folder), or `no-issue` (one-off transient environment error needing no action or notification). Link recurring or code-level infra/runner/CTP defects to a `CUBRIDQA-*` issue (`--relation tracks`) instead of closing them with `--reason no-issue`. `cubrid-tc-health report` shows the reason instead of "분석 필요" until the testcase fails again after the note.
 
 For `test_sql_by_cci` failures, register signatures under `--suite sql` because `check` applies `sql` signature rules to `test_sql_by_cci`.
 

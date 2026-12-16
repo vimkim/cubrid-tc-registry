@@ -292,10 +292,14 @@ class StoreTest(unittest.TestCase):
     def test_links_and_notes_converge(self):
         self.assertEqual(self.store.link(self.tc, "CBRD-27179", "origin"), "added")
         self.assertEqual(self.store.link(self.tc, "CBRD-27179", "origin"), "unchanged")
+        self.assertEqual(self.store.link(self.tc, "CUBRIDQA-1801", "tracks"), "added")
+        self.assertEqual(self.store.validate(), [])
         self.assertEqual(self.store.add_note(self.tc, "fails on #8404", []), "added")
         self.assertEqual(self.store.add_note(self.tc, "fails on #8404", []), "unchanged")
         with self.assertRaises(RegistryError):
             self.store.link(self.tc, "CBRD-1", "duplicate")
+        with self.assertRaises(RegistryError):
+            store_module.check_issue_key("FOO-1")
 
     def test_note_reason_is_stored_and_checked(self):
         self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"), "added")

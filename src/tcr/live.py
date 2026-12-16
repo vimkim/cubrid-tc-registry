@@ -17,7 +17,7 @@ from pathlib import Path
 from .store import check_commit_sha
 
 JIRA_BASE = "https://jira.cubrid.org/rest/api/2/issue/{key}?fields=status,resolution,assignee,summary"
-_ISSUE_IN_TEXT = re.compile(r"\b(CBRD-\d+)\b")
+_ISSUE_IN_TEXT = re.compile(r"\b((?:CBRD|CUBRIDQA)-\d+)\b")
 _PR_IN_SUBJECT = re.compile(r"\(#(\d+)\)\s*$")
 
 

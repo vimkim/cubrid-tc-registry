@@ -28,7 +28,7 @@ CHECK_SUITES = tuple(sorted((*SUITE_ALIASES, *CCI_SUITES)))
 RELATIONS = ("origin", "tracks", "suspected", "fixed_by")
 # Why a failing testcase needs no new JIRA issue. A reason holds only until the next failure.
 NOTE_REASONS = ("resolved", "collateral", "other-branch", "unstable", "no-issue")
-ISSUE_KEY = re.compile(r"^CBRD-\d+$")
+ISSUE_KEY = re.compile(r"^(?:CBRD|CUBRIDQA)-\d+$")
 KNOWN_REPOS = (
     "CUBRID/cubrid",
     "CUBRID/cubrid-testcases",
@@ -269,7 +269,7 @@ def now() -> str:
 
 def check_issue_key(key: str) -> str:
     if not ISSUE_KEY.match(key):
-        raise RegistryError(f"issue key must look like CBRD-<digits>: {key!r}")
+        raise RegistryError(f"issue key must look like CBRD-<digits> or CUBRIDQA-<digits>: {key!r}")
     return key
 
 
