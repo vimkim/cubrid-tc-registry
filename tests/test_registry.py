@@ -303,7 +303,8 @@ class StoreTest(unittest.TestCase):
 
     def test_note_reason_is_stored_and_checked(self):
         self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"), "added")
-        self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"), "unchanged")
+        self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"], "resolved"),
+                         "unchanged")
         self.assertEqual(self.store.add_note(self.tc, "fix merged", ["PR#1"]), "added")
         self.assertEqual([n["reason"] for n in self.store.notes(self.tc)], [None, "resolved"])
         with self.assertRaises(RegistryError):
@@ -410,7 +411,8 @@ class MigrationTest(unittest.TestCase):
         tc = store.testcase("shell", "p", "r")
         self.assertEqual([n["reason"] for n in store.notes(tc)], [None])
         self.assertEqual(store.add_note(tc, "new", [], "collateral"), "added")
-        self.assertEqual({n["body"]: n["reason"] for n in store.notes(tc)}, {"old": None, "new": "collateral"})
+        self.assertEqual({n["body"]: n["reason"] for n in store.notes(tc)},
+                         {"old": None, "new": "collateral"})
         store.db.close()
 
 
