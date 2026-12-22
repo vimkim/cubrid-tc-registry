@@ -6,7 +6,10 @@ from pathlib import Path
 from .store import RegistryError
 
 # summary.json 3 adds `commit` and `rerun` (the source attempt of a rerun) to version 2.
-SUMMARY_VERSIONS = (2, 3)
+# 4 requires `commit` and `tested` (the Engine, testcase, and testtools revisions); `rerun` is
+# optional. A PR run tests a temporary merge of the PR head, so `tested.engine.sha` can differ from
+# `commit`.
+SUMMARY_VERSIONS = (2, 3, 4)
 METADATA_VERSIONS = (2,)
 # CI suite name -> Chronicle suite. test_sql_by_cci has no Chronicle suite.
 CHRONICLE_SUITE = {"test_sql": "sql", "test_medium": "medium", "test_shell": "shell",
@@ -27,6 +30,27 @@ def _read(path: Path, what: str, versions: tuple[int, ...]) -> dict:
     return data
 
 
+def _tested(summary: dict, path: Path) -> dict:
+    """Return the v4 `tested` object after it agrees with `commit` and every shard."""
+    try:
+        commit, tested = summary["commit"], summary["tested"]
+        engine, testcases = tested["engine"], tested["testcases"]
+        selected = engine["merge"]["head"] if "merge" in engine else engine["sha"]
+        revisions = (engine["sha"], testcases["sha"])
+        shards = [(s["index"], (s["build"]["sha"], s["testcases"]["sha"]))
+                  for s in summary["shards"]]
+    except (KeyError, TypeError) as e:
+        raise RegistryError(f"{path} has incomplete tested revisions: {e!r}") from e
+    if selected != commit:
+        raise RegistryError(f"{path}: the tested Engine {engine['sha']} is for {selected},"
+                            f" not for the selected commit {commit}")
+    for index, found in shards:
+        if found != revisions:
+            raise RegistryError(f"{path}: shard {index} ran Engine and testcases {found},"
+                                f" but `tested` names {revisions}")
+    return tested
+
+
 def load(directory: str) -> dict:
     """Return the attempt header and one record per failure, with its message text.
 
@@ -37,6 +61,8 @@ def load(directory: str) -> dict:
     suite = summary.get("suite")
     if suite not in CHRONICLE_SUITE:
         raise RegistryError(f"unknown CI suite {suite!r} in {root / 'summary.json'}")
+    tested = (_tested(summary, root / "summary.json")
+              if summary["schema_version"] >= 4 else None)
     shas = {s["index"]: s["build"]["sha"] for s in summary["shards"]}
     tc_info = {s["index"]: (s.get("testcases") or {}) for s in summary["shards"]}
     failures = []
@@ -63,6 +89,8 @@ def load(directory: str) -> dict:
               "attempt": summary["attempt"], "schema_version": summary["schema_version"],
               "ci_state": summary.get("ci_state"),
               "collection_state": summary.get("collection_state")}
+    if tested:
+        header |= {"commit": summary["commit"], "tested": tested}
     if summary.get("rerun"):
         # A carried_forward rerun ran no cases. Its failures are in the source attempt.
         header["rerun"] = summary["rerun"]

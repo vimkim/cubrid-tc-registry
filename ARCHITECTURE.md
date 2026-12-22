@@ -33,7 +33,7 @@ The `src/tcr` package separates pure decision and parsing logic from SQLite pers
 | `src/tcr/readiness.py` | Pure core | Pure 7-state blocker readiness machine (`evaluate_blocker`), 5-tier owner resolution (`resolve_owner`), and `unblock_action_for_repos` |
 | `src/tcr/store.py` | Thin IO (SQLite) | SQLite WAL `Store`, 10-table `SCHEMA`, online migrations (`_migrate_signature`, `_migrate_v2`), idempotent writes, `event` audit log, `validate`, and `backup` |
 | `src/tcr/chronicle.py` | Thin IO (subprocess) | Invokes `cubrid-tcc --json` with pinned per-command `SCHEMA` versions and runs `history` + `status` concurrently |
-| `src/tcr/attempt.py` | Thin IO (filesystem) | Reads `cubrid-ci` suite attempt directories (`summary.json` v2/v3 and `failures/*/metadata.json` v2) and maps CI suites to Chronicle and rule suites |
+| `src/tcr/attempt.py` | Thin IO (filesystem) | Reads `cubrid-ci` suite attempt directories (`summary.json` v2/v3/v4 and `failures/*/metadata.json` v2) and maps CI suites to Chronicle and rule suites |
 | `src/tcr/live.py` | Thin IO (HTTP / CLI / Git) | Reads JIRA REST via `httpx`, batches up to 40 PRs per `gh api graphql` call, discovers PRs via `cubrid-xref`, and checks commit ancestry via `git` or GitHub Compare |
 | `src/tcr/view.py` | Pure assembly + Chronicle call | Merges `cubrid-tcc` history/status with local registry links, signatures, blockers, rules, and notes (`build`, `render`) |
 | `src/tcr/render.py` | Presentation | Renders `blockers` and `unblock` reports using lazy-imported Rich tables/styles on TTYs or plain text when piped or `NO_COLOR` is set |
@@ -144,7 +144,7 @@ The `src/tcr` package separates pure decision and parsing logic from SQLite pers
 ## 7. External adapters and operational invariants
 
 - **`chronicle.py`**: invokes `cubrid-tcc <cmd> --json` with `TIMEOUT = 300` s and enforces exact `schema_version` checks (`find: 2`, `history: 2`, `explain: 2`, `status: 1`, `coverage: 1`, `failures: 1`) plus required keys. `history_and_status()` queries `history` and `status` in parallel (`ThreadPoolExecutor(max_workers=2)`). `cubrid-tcc` exit `3` (`ambiguous_identity`) raises `AmbiguousTestcase`, which `cli.py` maps to exit `2`.
-- **`attempt.py`**: accepts `summary.json` `schema_version` `2` or `3` (which adds `commit` and `rerun`) and `metadata.json` `schema_version` `2`. Uses `shards[].build.sha` and `shards[].testcases.sha`, surfaces `rerun.mode == "carried_forward"`, and separates `CHRONICLE_SUITE` (`test_sql_by_cci -> None`) from `RULE_SUITE` (`test_sql_by_cci -> "sql"`).
+- **`attempt.py`**: accepts `summary.json` `schema_version` `2`, `3` (which adds `commit` and `rerun`), or `4` (which adds `tested`, checked against `commit` and every shard by `_tested`) and `metadata.json` `schema_version` `2`. Uses `shards[].build.sha` and `shards[].testcases.sha`, surfaces `rerun.mode == "carried_forward"`, and separates `CHRONICLE_SUITE` (`test_sql_by_cci -> None`) from `RULE_SUITE` (`test_sql_by_cci -> "sql"`).
 - **`live.py`**:
   - `read_prs_batch()` splits PR tuples into GraphQL alias chunks of `40` (`_graphql_chunk`).
   - `read_issue_live()` resolves JIRA auth from `CUBRID_JIRA_USER`/`CUBRID_JIRA_PASSWORD` then `~/.netrc`. On HTTP `401`/`403` with configured credentials, it tries at most one unauthenticated fallback and never retries with alternate credentials to prevent JIRA CAPTCHA lockout.

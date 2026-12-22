@@ -241,6 +241,9 @@ def check_attempt(args, store):
               "failures": entries}
     lines = [f"{result['suite']} run {result['run']} attempt {result['attempt']}: "
              f"{len(entries)} failures, " + (_counts_text(counts) or "none")]
+    if merge := result.get("tested", {}).get("engine", {}).get("merge"):
+        lines.append(f"  tested Engine {result['tested']['engine']['sha'][:12]} is a merge of head"
+                     f" {merge['head'][:12]} with base {merge['base'][:12]}")
     if rerun := result.get("rerun"):
         lines.append(f"  {rerun['mode']} rerun of run {rerun['run_id']} attempt {rerun['attempt']}"
                      + ("; its failures are in that attempt" if not entries else ""))

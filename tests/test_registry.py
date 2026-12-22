@@ -842,16 +842,87 @@ elif sys.argv[1] == "status":
         self.assertEqual(out["failures"][0]["history"]["status"], "NOT_INDEXED")
 
     def test_unknown_schema_version_exits_2(self):
-        for name in ("summary.json", "failures/*/metadata.json"):
+        for name, version in (("summary.json", 5), ("failures/*/metadata.json", 4)):
             shutil.rmtree(self.attempt)
             shutil.copytree(ATTEMPT, self.attempt)
             target = next(self.attempt.glob(name))
-            data = json.loads(target.read_text()) | {"schema_version": 4}
+            data = json.loads(target.read_text()) | {"schema_version": version}
             target.write_text(json.dumps(data))
             with self.assertRaises(SystemExit) as stopped, redirect_stderr(StringIO()) as err:
                 cli.main(["check", "--ci-attempt", str(self.attempt), "--offline"])
             self.assertEqual(stopped.exception.code, 2)
-            self.assertIn("schema_version 4", err.getvalue())
+            self.assertIn(f"schema_version {version}", err.getvalue())
+
+    def v4_summary(self, merge=True, **changes):
+        """Rewrite the fixture as cubrid-ci 0.2.0 does for a PR merge, or for a plain commit."""
+        target = self.attempt / "summary.json"
+        data = json.loads(target.read_text())
+        engine = {"sha": data["shards"][0]["build"]["sha"]}
+        commit = engine["sha"]
+        testcases = {"repository": "cubrid-testcases-private-ex", "source": "tc/pr-8494",
+                     "sha": data["shards"][0]["testcases"]["sha"]}
+        if merge:
+            commit = "a" * 40
+            engine["merge"] = {"head": commit, "base": "b" * 40}
+            testcases["merge"] = {"head": "c" * 40, "base": "d" * 40,
+                                  "base_source": f"pin {'b' * 40} follow"}
+        tested = {"engine": engine, "testcases": testcases,
+                  "testtools": {"repository": "cubrid-testtools", "source": "develop",
+                                "sha": "e" * 40}}
+        data |= {"schema_version": 4, "commit": commit, "tested": tested} | changes
+        target.write_text(json.dumps(data))
+        return data
+
+    def check_error(self):
+        with self.assertRaises(SystemExit) as stopped, redirect_stderr(StringIO()) as err:
+            cli.main(["check", "--ci-attempt", str(self.attempt), "--offline"])
+        self.assertEqual(stopped.exception.code, 2)
+        return err.getvalue()
+
+    def test_v4_merge_summary_is_checked_and_recorded(self):
+        data = self.v4_summary()
+        self.run_cli("signature", "add", CORE_CASE, "--id", "manager-core", "--label", "l",
+                     "--frames", ",".join(CORE_FRAMES))
+        out = self.run_cli("check", "--ci-attempt", str(self.attempt), "--offline", "--record")
+        self.assertEqual((out["schema_version"], out["commit"], out["tested"]),
+                         (4, data["commit"], data["tested"]))
+        self.assertEqual(out["failure_count"], 3)
+        core = self.by_path(out)[CORE_CASE]
+        self.assertEqual(core["identity"]["engine_sha"], data["tested"]["engine"]["sha"])
+        self.assertEqual(core["record"], {"result": "added", "signature": "manager-core"})
+        with redirect_stdout(StringIO()) as buf:
+            cli.main(["check", "--ci-attempt", str(self.attempt), "--offline"])
+        self.assertIn("tested Engine fbb4f250576a is a merge of head aaaaaaaaaaaa"
+                      " with base bbbbbbbbbbbb", buf.getvalue())
+
+    def test_v4_summary_without_a_merge_or_with_a_rerun_is_checked(self):
+        rerun = {"mode": "partial", "run_id": 1, "attempt": 1}
+        data = self.v4_summary(merge=False, rerun=rerun)
+        out = self.run_cli("check", "--ci-attempt", str(self.attempt), "--offline")
+        self.assertEqual((out["failure_count"], out["rerun"]), (3, rerun))
+        self.assertEqual(out["commit"], out["tested"]["engine"]["sha"])
+        self.assertEqual(out["tested"], data["tested"])
+
+    def test_v4_carried_forward_rerun_has_no_shards(self):
+        self.v4_summary(rerun={"mode": "carried_forward", "run_id": 1, "attempt": 1},
+                        shards=[], failures=[])
+        out = self.run_cli("check", "--ci-attempt", str(self.attempt), "--offline")
+        self.assertEqual((out["failure_count"], out["rerun"]["mode"]), (0, "carried_forward"))
+
+    def test_v4_summary_with_contradicting_revisions_exits_2(self):
+        tested = self.v4_summary()["tested"]
+        other = "f" * 40
+        for changes, message in (
+            ({"tested": None}, "incomplete tested revisions"),
+            ({"tested": {"engine": tested["engine"]}}, "incomplete tested revisions"),
+            ({"commit": other}, "not for the selected commit"),
+            ({"tested": tested | {"engine": tested["engine"] | {"sha": other}}}, "shard 08 ran"),
+            ({"tested": tested | {"testcases": tested["testcases"] | {"sha": other}}},
+             "shard 08 ran"),
+        ):
+            with self.subTest(message=message, changes=changes):
+                self.v4_summary(**changes)
+                self.assertIn(message, self.check_error())
 
     def rerun_summary(self, mode, **changes):
         target = self.attempt / "summary.json"

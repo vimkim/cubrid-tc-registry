@@ -33,7 +33,7 @@
 | `src/tcr/readiness.py` | 순수 코어 | 7상태 블로커 준비 머신(`evaluate_blocker`), 5단계 담당자 결정(`resolve_owner`), `unblock_action_for_repos` |
 | `src/tcr/store.py` | 얇은 I/O (SQLite) | SQLite WAL `Store`, 10개 테이블 `SCHEMA`, 온라인 마이그레이션(`_migrate_signature`, `_migrate_v2`), 멱등 쓰기, `event` 감사 로그, `validate`, `backup` |
 | `src/tcr/chronicle.py` | 얇은 I/O (서브프로세스) | 명령별 고정 `SCHEMA` 버전으로 `cubrid-tcc --json`을 호출하고 `history`와 `status`를 병렬 조회 |
-| `src/tcr/attempt.py` | 얇은 I/O (파일시스템) | `cubrid-ci` 시도 디렉터리(`summary.json` v2/v3, `failures/*/metadata.json` v2)를 읽고 CI 스위트를 Chronicle·규칙 스위트로 매핑 |
+| `src/tcr/attempt.py` | 얇은 I/O (파일시스템) | `cubrid-ci` 시도 디렉터리(`summary.json` v2/v3/v4, `failures/*/metadata.json` v2)를 읽고 CI 스위트를 Chronicle·규칙 스위트로 매핑 |
 | `src/tcr/live.py` | 얇은 I/O (HTTP / CLI / Git) | `httpx` JIRA REST 조회, 40건 단위 `gh api graphql` 배치 조회, `cubrid-xref` PR 탐색, `git` 및 GitHub Compare 조상 확인 |
 | `src/tcr/view.py` | 순수 조립 + Chronicle 호출 | `cubrid-tcc` 이력·상태와 로컬 레지스트리 레코드를 합쳐 종합 브리핑 조립(`build`, `render`) |
 | `src/tcr/render.py` | 출력 렌더링 | TTY 환경에서는 Rich 표/스타일을 지연 임포트해 출력하고, 파이프 또는 `NO_COLOR` 설정 시 일반 텍스트로 출력 |
@@ -144,7 +144,7 @@
 ## 7. 외부 어댑터와 운영 불변식
 
 - **`chronicle.py`**: `TIMEOUT = 300`초로 `cubrid-tcc <cmd> --json`을 실행하며 명령별 `schema_version`(`find: 2`, `history: 2`, `explain: 2`, `status: 1`, `coverage: 1`, `failures: 1`)과 필수 키를 검증한다. `history_and_status()`는 `ThreadPoolExecutor(max_workers=2)`로 `history`와 `status`를 병렬 조회한다. `cubrid-tcc`의 종료 코드 `3`(`ambiguous_identity`)은 `AmbiguousTestcase`로 올라가 `cli.py`에서 종료 코드 `2`로 변환된다.
-- **`attempt.py`**: `summary.json`의 `schema_version` `2` 또는 `3`(`commit`과 `rerun` 추가)과 `metadata.json`의 `schema_version` `2`를 읽는다. 워크플로우 HEAD 대신 `shards[].build.sha`와 `shards[].testcases.sha`를 사용하고 `rerun.mode == "carried_forward"`를 보고하며, `CHRONICLE_SUITE`(`test_sql_by_cci -> None`)와 `RULE_SUITE`(`test_sql_by_cci -> "sql"`)를 구분한다.
+- **`attempt.py`**: `summary.json`의 `schema_version` `2`, `3`(`commit`과 `rerun` 추가), `4`(`tested` 추가, `_tested`가 `commit` 및 모든 샤드와의 일치를 확인)와 `metadata.json`의 `schema_version` `2`를 읽는다. 워크플로우 HEAD 대신 `shards[].build.sha`와 `shards[].testcases.sha`를 사용하고 `rerun.mode == "carried_forward"`를 보고하며, `CHRONICLE_SUITE`(`test_sql_by_cci -> None`)와 `RULE_SUITE`(`test_sql_by_cci -> "sql"`)를 구분한다.
 - **`live.py`**:
   - `read_prs_batch()`는 PR 목록을 `40`개씩 묶어 GitHub GraphQL 별칭 쿼리(`_graphql_chunk`)로 조회한다.
   - `read_issue_live()`는 `CUBRID_JIRA_USER`/`CUBRID_JIRA_PASSWORD` 또는 `~/.netrc` 인증을 사용한다. 인증된 요청이 `401`/`403`을 받으면 JIRA CAPTCHA 잠금을 피하려고 다른 자격 증명으로 재시도하지 않고 익명 요청 1회만 시도한다.

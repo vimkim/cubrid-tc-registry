@@ -35,7 +35,7 @@ cubrid-tcr --json check --ci-attempt "$SUITE_DIR" --offline
 ```
 
 - Online `check` requires `--engine-repo` or `$TCR_ENGINE_REPO` pointing to a `CUBRID/cubrid` clone (otherwise exits `2`). `check` does not run `git fetch`; a stale `origin/develop` can hide a recently merged fix commit unless GitHub Compare resolves it.
-- `--ci-attempt` reads `summary.json` (schema 2 or 3) and `failures/*/metadata.json` (schema 2). If `summary.json` has `rerun.mode == "carried_forward"`, check the source attempt instead.
+- `--ci-attempt` reads `summary.json` (schema 2, 3, or 4) and `failures/*/metadata.json` (schema 2). If `summary.json` has `rerun.mode == "carried_forward"`, check the source attempt instead. For schema 4, the output adds `commit` (the selected PR head) and `tested`. When `tested.engine.merge` is present, `engine_sha` is a temporary merge of `head` with `base`, not the PR head. That merge is never pushed, so a fix lookup on it returns `unknown`. To settle it, check whether the fix commit is an ancestor of `head` or `base`.
 - For `test_sql_by_cci` (`sql_by_cci`), `check` evaluates matching `sql` signature rules and job rules while keeping `history.available: false` and skipping `--record`.
 - `--record` tags `occurrence_signature` only when `message.txt` matches **exactly one** signature on that testcase (`added`, `unchanged`, `no_stack`, `no_single_match`, or `no_occurrence`).
 

@@ -144,7 +144,7 @@ cubrid-tcr unblock --pr 8753
 cubrid-tcr check --ci-attempt ~/.local/share/cubrid-ci-data/.../attempts/1/test_shell --record --json
 ```
 
-`check --ci-attempt`는 `DIR/summary.json`(`schema_version` `2` 또는 `3`)과 `DIR/failures/*/metadata.json`(`schema_version` `2`)을 읽고 각 샤드의 `shards[].build.sha`와 `shards[].testcases.sha`를 사용한다. `summary.json`에 `rerun.mode == "carried_forward"`가 들어 있으면 재실행 계보를 표시하고 실패 목록이 원본 시도에 있음을 알린다. `test_sql_by_cci`는 Chronicle 스위트가 없어 `history.available`이 `false`로 나오고 `--record`를 건너뛰지만, 매칭되는 `sql` 시그니처 규칙과 잡 규칙은 정상 평가한다. `--record`는 `message.txt`가 해당 테스트케이스 시그니처 중 정확히 1개와 매칭될 때만 `occurrence_signature`를 저장한다(`added`, `unchanged`, `no_stack`, `no_single_match`, `no_occurrence`).
+`check --ci-attempt`는 `DIR/summary.json`(`schema_version` `2`, `3`, `4`)과 `DIR/failures/*/metadata.json`(`schema_version` `2`)을 읽고 각 샤드의 `shards[].build.sha`와 `shards[].testcases.sha`를 사용한다. 버전 `4`에는 선택한 `commit`과 `tested` 리비전도 들어 있다. PR 실행은 PR head와 base를 임시로 머지한 커밋을 테스트하므로, `check`는 이 값들이 모든 샤드와 일치하는지 확인하고 출력에 함께 싣는다. `summary.json`에 `rerun.mode == "carried_forward"`가 들어 있으면 재실행 계보를 표시하고 실패 목록이 원본 시도에 있음을 알린다. `test_sql_by_cci`는 Chronicle 스위트가 없어 `history.available`이 `false`로 나오고 `--record`를 건너뛰지만, 매칭되는 `sql` 시그니처 규칙과 잡 규칙은 정상 평가한다. `--record`는 `message.txt`가 해당 테스트케이스 시그니처 중 정확히 1개와 매칭될 때만 `occurrence_signature`를 저장한다(`added`, `unchanged`, `no_stack`, `no_single_match`, `no_occurrence`).
 
 ### 시그니처, 링크, 메모, 규칙 관리
 
