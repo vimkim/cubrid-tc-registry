@@ -7,11 +7,11 @@
 
   <!-- Left Column: Kicker, Title, Subtitle, Metadata -->
   <rect x="40" y="48" width="4" height="224" rx="2" fill="#a78bfa"/>
-  <text x="64" y="72" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">CUBRID CI KNOWLEDGE &amp; VERDICT ENGINE</text>
-  <text x="64" y="128" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="44" font-weight="700" letter-spacing="-0.6">cubrid-tc-registry</text>
-  <text x="64" y="172" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="21" font-weight="400">Per-testcase knowledge, blocker readiness,</text>
-  <text x="64" y="202" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="21" font-weight="400">and human-approved verdicts for CUBRID CI</text>
-  <text x="64" y="256" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, monospace" font-size="18" font-weight="500">cubrid-tcr · SQLite WAL · 7 verdicts</text>
+  <text x="64" y="72" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">CUBRID CI KNOWLEDGE &amp; VERDICT ENGINE</text>
+  <text x="64" y="128" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="44" font-weight="700" letter-spacing="-0.6">cubrid-tc-registry</text>
+  <text x="64" y="172" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="21" font-weight="400">Per-testcase knowledge, blocker readiness,</text>
+  <text x="64" y="202" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="21" font-weight="400">and human-approved verdicts for CUBRID CI</text>
+  <text x="64" y="256" fill="#8b949e" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500">cubrid-tcr · SQLite WAL · 7 verdicts</text>
 
   <!-- Right Column: Split Safety-Gate Motif Panel -->
   <rect x="616" y="36" width="544" height="248" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
@@ -19,14 +19,14 @@
   <!-- Top Card: Reference Records (Open Write) -->
   <rect x="636" y="54" width="504" height="92" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
   <circle cx="660" cy="82" r="5" fill="#8b949e"/>
-  <text x="676" y="88" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6">REFERENCE · OPEN WRITE</text>
-  <text x="656" y="126" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, monospace" font-size="19" font-weight="500">signature · link · note · blocker</text>
+  <text x="676" y="88" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6">REFERENCE · OPEN WRITE</text>
+  <text x="656" y="126" fill="#f0f6fc" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="19" font-weight="500">signature · link · note · blocker</text>
 
   <!-- Bottom Card: Verdict Gate (Human Approval Required) -->
   <rect x="636" y="162" width="504" height="104" rx="6" fill="#0d1117" stroke="#a78bfa" stroke-width="1"/>
   <rect x="636" y="162" width="5" height="104" rx="2" fill="#a78bfa"/>
   <circle cx="660" cy="188" r="5" fill="#a78bfa"/>
-  <text x="676" y="194" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6">VERDICT GATE · HUMAN APPROVED</text>
-  <text x="656" y="224" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, monospace" font-size="18" font-weight="600">rule add --yes --approved-by</text>
-  <text x="656" y="252" fill="#c9d1d9" font-family="ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, monospace" font-size="18" font-weight="500">feeds: check (7) · unblock --pr</text>
+  <text x="676" y="194" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, &quot;Liberation Sans&quot;, &quot;Malgun Gothic&quot;, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6">VERDICT GATE · HUMAN APPROVED</text>
+  <text x="656" y="224" fill="#f0f6fc" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="600">rule add --yes --approved-by</text>
+  <text x="656" y="252" fill="#c9d1d9" font-family="ui-monospace, &quot;Cascadia Mono&quot;, &quot;Cascadia Code&quot;, Consolas, &quot;SF Mono&quot;, SFMono-Regular, Menlo, &quot;Liberation Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Malgun Gothic&quot;, monospace" font-size="18" font-weight="500">feeds: check (7) · unblock --pr</text>
 </svg>
