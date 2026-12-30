@@ -136,7 +136,27 @@ def _gh_behind_by(fix: str, engine: str) -> int:
         raise OSError(f"unexpected compare reply: {e}") from e
 
 
-def _read_fix_remote(key: str, engine_sha: str, repo: str) -> FixFacts:
+def _commit_in_parent(fix_sha: str, parent_sha: str, repo: str) -> tuple[bool | None, str | None]:
+    """Check whether `fix_sha` is an ancestor of `parent_sha`, using local git when available."""
+    if _git(repo, "cat-file", "-e", f"{parent_sha}^{{commit}}").returncode == 0:
+        rc = _git(repo, "merge-base", "--is-ancestor", fix_sha, parent_sha).returncode
+        if rc == 0:
+            return True, None
+        if rc == 1:
+            return False, None
+    try:
+        return _gh_behind_by(fix_sha, parent_sha) == 0, None
+    except OSError as e:
+        return None, f"GitHub compare of {fix_sha[:12]}...{parent_sha[:12]} failed: {e}"
+
+
+def _read_fix_remote(
+    key: str,
+    engine_sha: str,
+    repo: str,
+    *,
+    engine_parents: tuple[str, ...] = (),
+) -> FixFacts:
     """The tested commit is not in the clone: ask GitHub about each fix commit."""
     found = _git(repo, "log", "--format=%H", f"--grep=\\[{key}\\]", FIX_REF)
     commits = tuple(found.stdout.split()) if found.returncode == 0 else ()
@@ -144,24 +164,51 @@ def _read_fix_remote(key: str, engine_sha: str, repo: str) -> FixFacts:
         return FixFacts(None, f"the tested commit {engine_sha} is not in {repo}"
                               f" and no commit on {FIX_REF} names {key}")
     missing = []
+    used_parents = False
     for c in commits:
         try:
             behind = _gh_behind_by(c, engine_sha)
         except OSError as e:
-            return FixFacts(None, f"GitHub compare of {c[:12]}...{engine_sha} failed: {e}",
-                            commits)
+            if not engine_parents:
+                return FixFacts(None, f"GitHub compare of {c[:12]}...{engine_sha} failed: {e}",
+                                commits)
+            used_parents = True
+            parent_checks = [_commit_in_parent(c, p, repo) for p in engine_parents]
+            if any(present is True for present, _ in parent_checks):
+                continue
+            if all(present is False for present, _ in parent_checks):
+                missing.append(c)
+                continue
+            errs = [err for present, err in parent_checks if present is None and err]
+            fallback = f"GitHub compare of {c[:12]}...{engine_sha} failed: {e}"
+            return FixFacts(None, errs[0] if errs else fallback, commits)
         if behind:
             missing.append(c)
     if missing:
+        if used_parents:
+            return FixFacts(False, f"merge parents of {engine_sha[:12]} lack fix commit"
+                                   f" {missing[0][:12]} from {FIX_REF}", commits)
         return FixFacts(False, f"GitHub compare: {engine_sha} lacks fix commit"
                                f" {missing[0][:12]} from {FIX_REF}", commits)
+    if used_parents:
+        return FixFacts(
+            True,
+            f"merge parents of {engine_sha[:12]} contain every fix commit from {FIX_REF}",
+            commits,
+        )
     return FixFacts(True, f"GitHub compare: every fix commit is an ancestor of {engine_sha}",
                     commits)
 
 
-def read_fix(key: str, engine_sha: str, repo: str) -> FixFacts:
+def read_fix(
+    key: str,
+    engine_sha: str,
+    repo: str,
+    *,
+    engine_parents: tuple[str, ...] = (),
+) -> FixFacts:
     if _git(repo, "cat-file", "-e", f"{engine_sha}^{{commit}}").returncode != 0:
-        return _read_fix_remote(key, engine_sha, repo)
+        return _read_fix_remote(key, engine_sha, repo, engine_parents=engine_parents)
     pattern = f"\\[{key}\\]"
     found = _git(repo, "log", "--format=%H", f"--grep={pattern}", FIX_REF)
     if found.returncode != 0:
@@ -189,6 +236,7 @@ def read_blocker_fix(
     tc_repo: str | None,
     engine_repo: str | None,
     pr_facts_map: dict[tuple[str, int], live.PrFacts],
+    engine_parents: tuple[str, ...] = (),
 ) -> tuple[FixFacts | None, str | None]:
     """Evaluate a blocker's pinned required PRs against the tested engine/TC commits.
 
@@ -228,7 +276,9 @@ def read_blocker_fix(
         commits.append(sha)
         repo = p["repository"]
         if repo == "CUBRID/cubrid":
-            present, basis = live.check_commit_in_target(repo, sha, engine_sha, engine_repo)
+            present, basis = live.check_commit_in_target(
+                repo, sha, engine_sha, engine_repo, target_parents=engine_parents
+            )
         else:
             if tc_repo and repo != tc_repo:
                 continue

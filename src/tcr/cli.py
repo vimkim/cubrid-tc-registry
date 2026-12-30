@@ -100,7 +100,7 @@ def cmd_show(args, store):
 
 
 def _hits(store, rules, *, job, stack_text, engine, engine_repo, offline, cache,
-          tc_sha=None, tc_repo=None):
+          tc_sha=None, tc_repo=None, engine_parents=()):
     """Evaluate rules for one failure. `cache` holds Jira, PR, and fix reads shared by a batch."""
     today = date.today()
     hits = []
@@ -126,6 +126,7 @@ def _hits(store, rules, *, job, stack_text, engine, engine_repo, offline, cache,
                         tc_repo=tc_repo,
                         engine_repo=engine_repo,
                         pr_facts_map=cache[("prs", req_refs)],
+                        engine_parents=engine_parents,
                     )
             if not offline and rule["issue"]:
                 key = ("issue", rule["issue"])
@@ -133,9 +134,11 @@ def _hits(store, rules, *, job, stack_text, engine, engine_repo, offline, cache,
                     cache[key] = verdict.read_issue(rule["issue"])
                 issue = cache[key]
             if blocker_fix is None and issue and issue.resolution in verdict.FIXED_RESOLUTIONS:
-                key = ("fix", rule["issue"], engine)
+                key = ("fix", rule["issue"], engine, engine_parents)
                 if key not in cache:
-                    cache[key] = verdict.read_fix(rule["issue"], engine, engine_repo)
+                    cache[key] = verdict.read_fix(
+                        rule["issue"], engine, engine_repo, engine_parents=engine_parents
+                    )
                 fix = cache[key]
         h = verdict.decide(
             rule, scope, today, issue, fix,
@@ -218,7 +221,8 @@ def check_attempt(args, store):
         rules = store.rules(tc=tcs[k]) + store.job_rules()
         hits = _hits(store, rules, job=job, stack_text=stack_text, engine=f["engine_sha"],
                      engine_repo=args.engine_repo, offline=args.offline, cache=cache,
-                     tc_sha=f.get("testcase_sha"), tc_repo=tcs[k].repository)
+                     tc_sha=f.get("testcase_sha"), tc_repo=tcs[k].repository,
+                     engine_parents=f.get("engine_parents", ()))
         overall = _overall(hits)
         winner = next((h for h in hits if h.verdict == overall), None)
         entry = {

@@ -65,6 +65,12 @@ def load(directory: str) -> dict:
               if summary["schema_version"] >= 4 else None)
     shas = {s["index"]: s["build"]["sha"] for s in summary["shards"]}
     tc_info = {s["index"]: (s.get("testcases") or {}) for s in summary["shards"]}
+    merge_info = (tested.get("engine") or {}).get("merge") if tested else None
+    engine_parents = (
+        tuple(s for s in (merge_info.get("head"), merge_info.get("base")) if s)
+        if isinstance(merge_info, dict)
+        else ()
+    )
     failures = []
     for entry in summary["failures"]:
         folder = root / "failures" / entry["stable_id"]
@@ -80,6 +86,7 @@ def load(directory: str) -> dict:
             "attempt": summary["attempt"],
             "shard": meta["shard"],
             "engine_sha": shas[meta["shard"]],
+            "engine_parents": engine_parents,
             "testcase_sha": tc_meta.get("sha"),
             "testcase_branch": tc_meta.get("branch"),
             "result": meta["result"],

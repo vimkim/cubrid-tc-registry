@@ -201,6 +201,66 @@ class ReadFixRemoteTest(ReadFixTest):
         self.assertIsNone(facts.present)
         self.assertIn("HTTP 404", facts.basis)
 
+    def test_unpushed_merge_commit_falls_back_to_parents(self):
+        head_sha = "6" * 40
+
+        def fake_behind(fix, target):
+            if target == self.ENGINE:
+                raise OSError("gh: Not Found (HTTP 404)")
+            if target == head_sha:
+                return 0
+            return 5
+
+        with mock.patch.object(verdict, "_gh_behind_by", side_effect=fake_behind):
+            # Fix in local base parent -> fix_present without hitting GitHub for base
+            facts_base = verdict.read_fix(
+                "CBRD-1", self.ENGINE, str(self.repo), engine_parents=("7" * 40, self.fix)
+            )
+            self.assertIs(facts_base.present, True)
+            self.assertIn("merge parents", facts_base.basis)
+
+            # Fix in remote head parent -> fix_present
+            facts_head = verdict.read_fix(
+                "CBRD-1", self.ENGINE, str(self.repo), engine_parents=(head_sha, self.base)
+            )
+            self.assertIs(facts_head.present, True)
+
+            # Fix in neither parent -> fix_missing (not unknown)
+            facts_missing = verdict.read_fix(
+                "CBRD-1", self.ENGINE, str(self.repo), engine_parents=("8" * 40, self.base)
+            )
+            self.assertIs(facts_missing.present, False)
+
+    def test_check_commit_in_target_falls_back_to_parents_on_404(self):
+        from tcr import live
+
+        fix_sha = self.fix
+        head_sha = "6" * 40
+
+        def fake_behind(repo, base, head):
+            if head == self.ENGINE:
+                raise OSError("gh: Not Found (HTTP 404)")
+            if head == head_sha:
+                return 0
+            return 3
+
+        with mock.patch.object(live, "gh_compare_behind_by", side_effect=fake_behind):
+            ok_base, _ = live.check_commit_in_target(
+                "CUBRID/cubrid", fix_sha, self.ENGINE, str(self.repo),
+                target_parents=("7" * 40, self.fix),
+            )
+            self.assertIs(ok_base, True)
+            ok_head, _ = live.check_commit_in_target(
+                "CUBRID/cubrid", fix_sha, self.ENGINE, str(self.repo),
+                target_parents=(head_sha, self.base),
+            )
+            self.assertIs(ok_head, True)
+            missing, _ = live.check_commit_in_target(
+                "CUBRID/cubrid", fix_sha, self.ENGINE, str(self.repo),
+                target_parents=("8" * 40, self.base),
+            )
+            self.assertIs(missing, False)
+
     def test_no_fix_commit_never_asks_github(self):
         with mock.patch.object(verdict, "_gh_behind_by") as m:
             facts = verdict.read_fix("CBRD-9", self.ENGINE, str(self.repo))
@@ -890,6 +950,9 @@ elif sys.argv[1] == "status":
         core = self.by_path(out)[CORE_CASE]
         self.assertEqual(core["identity"]["engine_sha"], data["tested"]["engine"]["sha"])
         self.assertEqual(core["record"], {"result": "added", "signature": "manager-core"})
+        from tcr import attempt as attempt_mod
+        loaded = attempt_mod.load(str(self.attempt))
+        self.assertEqual(loaded["failures"][0]["engine_parents"], ("a" * 40, "b" * 40))
         with redirect_stdout(StringIO()) as buf:
             cli.main(["check", "--ci-attempt", str(self.attempt), "--offline"])
         self.assertIn("tested Engine fbb4f250576a is a merge of head aaaaaaaaaaaa"

@@ -335,9 +335,14 @@ def gh_compare_behind_by(repo: str, base_sha: str, head_sha: str) -> int:
 
 
 def check_commit_in_target(
-    repo: str, fix_sha: str, target_sha: str, local_repo: str | None = None,
+    repo: str,
+    fix_sha: str,
+    target_sha: str,
+    local_repo: str | None = None,
+    *,
+    target_parents: tuple[str, ...] = (),
 ) -> tuple[bool | None, str]:
-    """Check whether `fix_sha` is an ancestor of `target_sha` in `repo`."""
+    """Check whether `fix_sha` is an ancestor of `target_sha` (or its merge parents) in `repo`."""
     if not fix_sha or not target_sha:
         return None, "missing commit SHA"
     if fix_sha == target_sha or target_sha.startswith(fix_sha) or fix_sha.startswith(target_sha):
@@ -364,6 +369,22 @@ def check_commit_in_target(
     try:
         behind = gh_compare_behind_by(repo, fix_sha, target_sha)
     except OSError as e:
+        if target_parents:
+            parent_results = [
+                (p, *check_commit_in_target(repo, fix_sha, p, local_repo=local_repo))
+                for p in target_parents
+            ]
+            for p, present, basis in parent_results:
+                if present is True:
+                    return (
+                        True,
+                        f"merge parent {p[:12]} contains {repo} fix {fix_sha[:12]} ({basis})",
+                    )
+            if all(present is False for _, present, _ in parent_results):
+                return False, f"merge parents of {target_sha[:12]} lack {repo} fix {fix_sha[:12]}"
+            errs = [basis for _, present, basis in parent_results if present is None]
+            fallback = f"GitHub compare {repo} {fix_sha[:12]}...{target_sha[:12]} failed: {e}"
+            return None, errs[0] if errs else fallback
         return None, f"GitHub compare {repo} {fix_sha[:12]}...{target_sha[:12]} failed: {e}"
     if behind == 0:
         return True, f"GitHub compare: {target_sha[:12]} contains {repo} fix {fix_sha[:12]}"
